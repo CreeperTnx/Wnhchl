@@ -1,0 +1,79 @@
+@import "../../css/units.css";
+@import "../../css/colors.css";
+
+.python-editor-pane {
+    height: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid $ui-black-transparent;
+}
+
+.python-editor-pane :global(.CodeMirror) {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    font-family: "SF Mono", "Menlo", "Consolas", "Ubuntu Mono", monospace;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    background-color: $ui-white;
+    color: $text-primary;
+    border: none;
+    border-top-right-radius: $space / 2;
+    border-bottom-right-radius: $space / 2;
+}
+
+.python-editor-pane :global(.CodeMirror-gutters) {
+    background-color: $ui-tertiary;
+    border-right: 1px solid $ui-black-transparent;
+}
+
+.python-editor-pane :global(.CodeMirror-activeline-background) {
+    background: rgba(43, 166, 255, 0.08);
+}
+
+.python-editor-pane :global(.python-error-line) {
+    background: rgba(255, 80, 80, 0.25) !important;
+}
+
+.python-editor-pane-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: $space / 2 $space;
+    background-color: $ui-tertiary;
+    border-bottom: 1px solid $ui-black-transparent;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 0.75rem;
+    color: $text-primary;
+}
+
+.python-editor-pane-header .python-filename {
+    font-weight: bold;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.python-editor-pane-header .python-actions button {
+    margin-left: 0.5rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 4px;
+    border: 1px solid $ui-black-transparent;
+    background-color: $ui-white;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.7rem;
+}
+
+.python-editor-pane-header .python-actions button:hover {
+    background-color: $ui-primary;
+    color: $ui-white;
+}
+
+.python-editor-pane-header .python-actions button.primary {
+    background-color: $ui-primary;
+    color: $ui-white;
+    border-color: $ui-primary;
+}

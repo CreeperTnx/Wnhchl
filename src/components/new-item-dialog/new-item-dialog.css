@@ -1,0 +1,106 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+@import "../../css/z-index.css";
+
+.new-item-dialog-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: $z-index-modal;
+    background-color: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.new-item-dialog-content {
+    background: $ui-white;
+    border-radius: $space;
+    padding: calc($space * 2);
+    min-width: 360px;
+    max-width: 480px;
+    color: $text-primary;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
+    outline: none;
+}
+
+.new-item-dialog-title {
+    font-size: $font-size-large;
+    font-weight: bold;
+    margin-bottom: $space;
+}
+
+.new-item-dialog-field {
+    display: block;
+    margin-bottom: calc($space * 2);
+}
+
+.new-item-dialog-field label {
+    display: block;
+    margin-bottom: $space / 2;
+    font-weight: bold;
+}
+
+.new-item-dialog-options {
+    display: flex;
+    flex-direction: column;
+    gap: $space;
+}
+
+.new-item-dialog-option {
+    display: flex;
+    align-items: flex-start;
+    padding: $space;
+    border: 2px solid $ui-tertiary;
+    border-radius: $space / 2;
+    cursor: pointer;
+    transition: border-color 0.15s;
+}
+
+.new-item-dialog-option:hover {
+    border-color: $ui-secondary;
+}
+
+.new-item-dialog-option.selected {
+    border-color: $ui-primary;
+    background: rgba(43, 166, 255, 0.08);
+}
+
+.new-item-dialog-option input[type="radio"] {
+    margin-right: $space;
+    margin-top: 2px;
+}
+
+.new-item-dialog-option-label {
+    font-weight: bold;
+    display: block;
+}
+
+.new-item-dialog-option-desc {
+    color: $text-secondary;
+    font-size: $font-size-small;
+    display: block;
+    margin-top: 2px;
+}
+
+.new-item-dialog-name-input {
+    width: 100%;
+    padding: $space / 2 $space;
+    border: 1px solid $ui-tertiary;
+    border-radius: $space / 4;
+    font-size: $font-size-medium;
+}
+
+.new-item-dialog-name-input:focus {
+    border-color: $ui-primary;
+    outline: none;
+}
+
+.new-item-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space;
+    margin-top: $space;
+}

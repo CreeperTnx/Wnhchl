@@ -1,0 +1,134 @@
+@import "../../css/units.css";
+@import "../../css/colors.css";
+
+.python-console {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background-color: #1e1e1e;
+    color: #d4d4d4;
+    font-family: "SF Mono", "Menlo", "Consolas", "Ubuntu Mono", monospace;
+    font-size: 0.8rem;
+    border: 1px solid $ui-black-transparent;
+    border-top-right-radius: $space;
+    border-bottom-right-radius: $space;
+}
+
+.python-console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: $space / 2 $space;
+    background-color: #252526;
+    border-bottom: 1px solid #3c3c3c;
+    color: #cccccc;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: 0.75rem;
+    font-weight: bold;
+    flex-shrink: 0;
+}
+
+.python-console-header .console-status {
+    font-weight: normal;
+    font-size: 0.7rem;
+    margin-left: 0.5rem;
+    opacity: 0.85;
+}
+
+.python-console-header .console-status.ok {
+    color: #61ff61;
+}
+
+.python-console-header .console-status.running {
+    color: #ffd866;
+}
+
+.python-console-header .console-status.error {
+    color: #ff8080;
+}
+
+.python-console-header button {
+    margin-left: 0.5rem;
+    padding: 0.125rem 0.625rem;
+    border-radius: 4px;
+    border: 1px solid #3c3c3c;
+    background-color: #3c3c3c;
+    color: #cccccc;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.7rem;
+}
+
+.python-console-header button:hover {
+    background-color: #4b4b4b;
+}
+
+.python-console-header button.danger {
+    border-color: #a1260d;
+    background-color: #a1260d;
+    color: #ffffff;
+}
+
+.python-console-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: $space / 2 $space;
+    white-space: pre-wrap;
+    word-break: break-all;
+    line-height: 1.45;
+    background-color: #1e1e1e;
+}
+
+.python-console-body .line-stdout {
+    color: #d4d4d4;
+}
+
+.python-console-body .line-stderr,
+.python-console-body .line-error {
+    color: #ff8080;
+    background-color: rgba(255, 80, 80, 0.1);
+}
+
+.python-console-body .line-info {
+    color: #6ab0f3;
+}
+
+.python-console-body .line-success {
+    color: #61ff61;
+}
+
+.python-console-body .line-prompt {
+    color: #dcdcaa;
+}
+
+.python-console-prompt {
+    display: flex;
+    align-items: center;
+    padding: $space / 2 $space;
+    background-color: #252526;
+    border-top: 1px solid #3c3c3c;
+    flex-shrink: 0;
+}
+
+.python-console-prompt .prompt-sign {
+    color: #61ff61;
+    margin-right: 0.5rem;
+    font-weight: bold;
+}
+
+.python-console-prompt input {
+    flex: 1;
+    background-color: transparent;
+    border: none;
+    outline: none;
+    color: #d4d4d4;
+    font-family: inherit;
+    font-size: inherit;
+}
+
+.python-console-body .console-empty {
+    color: #6b6b6b;
+    font-style: italic;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}

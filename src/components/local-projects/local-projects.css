@@ -1,0 +1,142 @@
+@import "../../css/colors.css";
+@import "../../css/z-index.css";
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: $z-index-modal;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.modal-content {
+    display: flex;
+    flex-direction: column;
+    width: 90vw;
+    max-width: 680px;
+    max-height: 80vh;
+    overflow: hidden;
+    border-radius: 8px;
+    outline: none;
+    background-color: $ui-white;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background-color: $looks-secondary;
+    color: $ui-white;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.close-button {
+    padding: 4px 10px;
+    border: 1px solid $ui-white;
+    border-radius: 4px;
+    background: transparent;
+    color: $ui-white;
+    cursor: pointer;
+}
+
+.body {
+    padding: 18px;
+    overflow-y: auto;
+}
+
+.notice {
+    margin: 0 0 16px;
+    color: $text-primary-transparent;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.error {
+    margin-bottom: 14px;
+    color: #d93843;
+}
+
+.empty {
+    padding: 48px 20px;
+    color: $text-primary-transparent;
+    text-align: center;
+}
+
+.list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.project {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid $ui-black-transparent;
+}
+
+.project-info {
+    min-width: 0;
+    padding-right: 16px;
+}
+
+.project-name {
+    overflow: hidden;
+    color: $text-primary;
+    font-size: 16px;
+    font-weight: bold;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.project-date {
+    margin-top: 5px;
+    color: $text-primary-transparent;
+    font-size: 12px;
+}
+
+.actions {
+    display: flex;
+    flex-shrink: 0;
+}
+
+.actions button {
+    margin-left: 8px;
+    padding: 7px 14px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.actions button:disabled {
+    cursor: wait;
+    opacity: 0.6;
+}
+
+.open-button {
+    border: 0;
+    background-color: $looks-secondary;
+    color: $ui-white;
+}
+
+.delete-button {
+    border: 1px solid #d93843;
+    background-color: $ui-white;
+    color: #d93843;
+}
+
+.busy {
+    padding-top: 14px;
+    color: $looks-secondary;
+    text-align: center;
+}
