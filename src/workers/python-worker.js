@@ -1,26 +1,17 @@
 /* eslint-env worker */
-// Python Worker 独立入口：直接 import pyodide.js 初始化，接收主线程命令执行 Python。
-// 注意：不通过 webpack 的 import worker-loader——pyodide.asm.wasm / stdlib.zip 需要和
-// pyodide.js 放在同一目录下（indexURL 相对于 pyodide.js），所以我们让 worker 自己
-// importScripts 同目录下的 pyodide.js，再调用 loadPyodide({indexURL})。
+// Python Worker 独立入口：pyodide.js 初始化 + 执行 + wnhchl 桥接。
+// wnhchl.* 指令直接映射到主线程 VmBridge handler（同名），支持 scratch motion/looks/sound/event/control/data/sensing 全集。
 
-self.version = 'wnhchl-python-worker-1';
+self.version = 'wnhchl-python-worker-2';
 
 const pendingBridgeRequests = new Map();
 let activeRunId = null;
 
 const MESSAGE_TYPES = {
-    INIT: 'init',
-    RUN: 'run',
-    STOP: 'stop',
-    INSTALL: 'install',
-    READY: 'ready',
-    RUN_RESULT: 'run-result',
-    INSTALL_RESULT: 'install-result',
-    STDOUT: 'stdout',
-    STDERR: 'stderr',
-    BRIDGE_REQUEST: 'bridge-request',
-    BRIDGE_RESPONSE: 'bridge-response',
+    INIT: 'init', RUN: 'run', STOP: 'stop', INSTALL: 'install',
+    READY: 'ready', RUN_RESULT: 'run-result', INSTALL_RESULT: 'install-result',
+    STDOUT: 'stdout', STDERR: 'stderr',
+    BRIDGE_REQUEST: 'bridge-request', BRIDGE_RESPONSE: 'bridge-response',
     ERROR: 'error'
 };
 
@@ -29,8 +20,8 @@ let initializing = null;
 let loadedIndexUrl = null;
 
 const normalizeIndexUrl = indexUrl => {
-    const value = indexUrl || 'static/pyodide/';
-    return value.endsWith('/') ? value : `${value}/`;
+    const v = indexUrl || 'static/pyodide/';
+    return v.endsWith('/') ? v : `${v}/`;
 };
 
 const ensureInitialized = indexUrl => {
@@ -39,7 +30,6 @@ const ensureInitialized = indexUrl => {
     if (initializing && loadedIndexUrl === normalized) return initializing;
     loadedIndexUrl = normalized;
     initializing = (async () => {
-        // pyodide.js 在 self / globalThis 上暴露 loadPyodide
         if (typeof self.loadPyodide !== 'function') {
             self.importScripts(`${normalized}pyodide.js`);
         }
@@ -47,9 +37,7 @@ const ensureInitialized = indexUrl => {
             throw new Error('本地 pyodide.js 未暴露 loadPyodide');
         }
         pyodide = await self.loadPyodide({
-            indexURL: normalized,
-            stdout: null, // 我们在 runSource 时用 setStdout({batched}) 重新挂
-            stderr: null
+            indexURL: normalized, stdout: null, stderr: null
         });
         return pyodide;
     })().catch(error => {
@@ -61,12 +49,8 @@ const ensureInitialized = indexUrl => {
 };
 
 const post = (type, message = {}) => {
-    try {
-        self.postMessage({type, ...message});
-    } catch (err) {
-        // Transferable 序列化失败时降级
-        self.postMessage({type, ...message, error: String(err)});
-    }
+    try { self.postMessage({type, ...message}); }
+    catch (err) { self.postMessage({type, ...message, error: String(err)}); }
 };
 
 const createOutputSender = (runId, channel) => {
@@ -75,8 +59,7 @@ const createOutputSender = (runId, channel) => {
     const flush = () => {
         timer = null;
         if (!pending || activeRunId !== runId) return;
-        const text = pending;
-        pending = '';
+        const text = pending; pending = '';
         post(channel, {runId, text});
     };
     return {
@@ -84,10 +67,7 @@ const createOutputSender = (runId, channel) => {
             pending += String(text);
             if (!timer) timer = setTimeout(flush, 16);
         },
-        flush: () => {
-            if (timer) clearTimeout(timer);
-            flush();
-        }
+        flush: () => { if (timer) { clearTimeout(timer); flush(); } }
     };
 };
 
@@ -96,23 +76,17 @@ const serializeError = error => ({
     message: error.message || String(error),
     type: error.type || error.name || 'Error',
     traceback: error.traceback || error.message || String(error),
-    lineno: error.lineno || null,
-    col_offset: error.col_offset || null
+    lineno: error.lineno || null, col_offset: error.col_offset || null
 });
 
 const bridgeRequest = (runId, request) => {
-    const requestId = `${runId}:bridge:${Date.now()}:${Math.random().toString(36)
-        .slice(2)}`;
+    const requestId = `${runId}:bridge:${Date.now()}:${Math.random().toString(36).slice(2)}`;
     return new Promise(resolve => {
         pendingBridgeRequests.set(requestId, resolve);
         post(MESSAGE_TYPES.BRIDGE_REQUEST, {
-            requestId,
-            runId,
-            sessionId: request.sessionId,
-            targetId: request.targetId,
-            operation: request.operation,
-            args: request.args,
-            location: request.location
+            requestId, runId,
+            sessionId: request.sessionId, targetId: request.targetId,
+            operation: request.operation, args: request.args, location: request.location
         });
     }).then(response => JSON.stringify(response));
 };
@@ -129,21 +103,14 @@ const runSource = async message => {
     pyodide.setStdout({batched: stdout.write});
     pyodide.setStderr({batched: stderr.write});
 
-    const stdinLines = String(message.stdin || '').replace(/\r\n?/g, '\n')
-        .split('\n');
+    const stdinLines = String(message.stdin || '').replace(/\r\n?/g, '\n').split('\n');
     if (message.stdin && message.stdin.endsWith('\n')) stdinLines.pop();
     let stdinIndex = 0;
-    pyodide.setStdin({
-        stdin: () => (stdinIndex < stdinLines.length ? stdinLines[stdinIndex++] : null)
-    });
+    pyodide.setStdin({stdin: () => (stdinIndex < stdinLines.length ? stdinLines[stdinIndex++] : null)});
 
-    // 暴露给 Python 端的桥接函数：调用主线程 VM
     const bridgeWrapper = ({operation, args, location}) => bridgeRequest(message.runId, {
-        sessionId: message.sessionId,
-        targetId: message.targetId,
-        operation,
-        args,
-        location
+        sessionId: message.sessionId, targetId: message.targetId,
+        operation, args, location
     });
     self.__wnhchlBridge = bridgeWrapper;
 
@@ -166,59 +133,200 @@ class __WnhchlError(RuntimeError):
         self.code = code
         super().__init__(message)
 
-async def __wnhchl_request(operation, args, location):
+async def __wnhchl_request(operation, args, location=None):
+    if location is None: location = {}
     response = __wnhchl_json.loads(await __wnhchlBridge(
         operation=operation, args=__wnhchl_json.dumps(args),
         location=__wnhchl_json.dumps(location)
     ))
     if not response.get('ok'):
-        error = response.get('error', {})
-        raise __WnhchlError(
-            error.get('code', 'PY_RUNTIME_ERROR'),
-            error.get('message', 'wnhchl 桥接失败')
-        )
+        err = response.get('error', {})
+        raise __WnhchlError(err.get('code','PY_RUNTIME_ERROR'), err.get('message','wnhchl 桥接失败'))
     return response.get('result')
 
-async def __wnhchl_move(steps):
-    return await __wnhchl_request('move', {'steps': float(steps)}, {})
+# ============================================================
+# wnhchl.sprite — 角色 Motion / Looks
+# ============================================================
+async def move(steps): return await __wnhchl_request('move', {'steps': float(steps)})
+async def goToXY(x, y): return await __wnhchl_request('goToXY', {'x': float(x), 'y': float(y)})
+async def turnRight(degrees): return await __wnhchl_request('turnRight', {'degrees': float(degrees)})
+async def turnLeft(degrees): return await __wnhchl_request('turnLeft', {'degrees': float(degrees)})
+async def pointInDirection(d): return await __wnhchl_request('pointInDirection', {'direction': float(d)})
+async def changeX(dx): return await __wnhchl_request('changeX', {'dx': float(dx)})
+async def setX(x): return await __wnhchl_request('setX', {'x': float(x)})
+async def changeY(dy): return await __wnhchl_request('changeY', {'dy': float(dy)})
+async def setY(y): return await __wnhchl_request('setY', {'y': float(y)})
+async def bounceOnEdge(): return await __wnhchl_request('ifOnEdgeBounce', {})
+async def setRotationStyle(style): return await __wnhchl_request('setRotationStyle', {'style': str(style)})
 
-async def __wnhchl_say(text):
-    return await __wnhchl_request('say', {'text': str(text)}, {})
+async def say(text): return await __wnhchl_request('say', {'text': str(text)})
+async def sayFor(text, seconds=2): return await __wnhchl_request('sayAndWait', {'text': str(text), 'seconds': float(seconds)})
+async def think(text): return await __wnhchl_request('think', {'text': str(text)})
+async def thinkFor(text, seconds=2): return await __wnhchl_request('thinkAndWait', {'text': str(text), 'seconds': float(seconds)})
+async def show(): return await __wnhchl_request('show', {})
+async def hide(): return await __wnhchl_request('hide', {})
+async def changeSize(change): return await __wnhchl_request('changeSize', {'change': float(change)})
+async def setSize(size=100): return await __wnhchl_request('setSize', {'size': float(size)})
+async def nextCostume(): return await __wnhchl_request('nextCostume', {})
+async def switchCostume(costume): return await __wnhchl_request('switchCostume', {'costume': costume})
+async def changeEffect(effect, change): return await __wnhchl_request('changeEffect', {'effect': str(effect), 'change': float(change)})
+async def setEffect(effect, value): return await __wnhchl_request('setEffect', {'effect': str(effect), 'value': float(value)})
+async def clearEffects(): return await __wnhchl_request('clearEffects', {})
+async def goToFront(): return await __wnhchl_request('goToFrontBack', {'position':'front'})
+async def goToBack(): return await __wnhchl_request('goToFrontBack', {'position':'back'})
+async def goForwardLayers(n=1): return await __wnhchl_request('goForwardBackwardLayers', {'direction':'forward','num': float(n)})
+async def goBackwardLayers(n=1): return await __wnhchl_request('goForwardBackwardLayers', {'direction':'backward','num': float(n)})
 
-async def __wnhchl_wait(seconds):
-    return await __wnhchl_request('wait', {'seconds': float(seconds)}, {})
+# 查询
+async def getX(): return await __wnhchl_request('getX', {})
+async def getY(): return await __wnhchl_request('getY', {})
+async def getDirection(): return await __wnhchl_request('getDirection', {})
+async def getSize(): return await __wnhchl_request('getSize', {})
+async def getCostume(): return await __wnhchl_request('getCostume', {})
+async def isVisible(): return await __wnhchl_request('getVisibility', {})
 
-def __wnhchl_when_green_flag(function):
+# ============================================================
+# wnhchl.sound
+# ============================================================
+async def setVolume(volume): return await __wnhchl_request('setVolume', {'volume': float(volume)})
+async def changeVolume(change): return await __wnhchl_request('changeVolume', {'change': float(change)})
+
+# ============================================================
+# wnhchl.data — 变量
+# ============================================================
+async def setVar(name, value): return await __wnhchl_request('setVariableTo', {'name': str(name), 'value': value})
+async def changeVar(name, delta=1): return await __wnhchl_request('changeVariableBy', {'name': str(name), 'delta': float(delta)})
+async def getVar(name): return await __wnhchl_request('getVariable', {'name': str(name)})
+
+# ============================================================
+# wnhchl.sensing — 只读查询（主线程统一处理，不需要 target 绑定）
+# ============================================================
+async def getMouseX(): return await __wnhchl_request('getMouseX', {})
+async def getMouseY(): return await __wnhchl_request('getMouseY', {})
+async def mouseDown(): return await __wnhchl_request('getMouseDown', {})
+async def getTimer(): return await __wnhchl_request('getTimer', {})
+
+# ============================================================
+# wnhchl.control
+# ============================================================
+async def wait(seconds): return await __wnhchl_request('wait', {'seconds': float(seconds)})
+async def stop(level='all'): return await __wnhchl_request('stop', {'level': str(level)})
+
+# ============================================================
+# wnhchl.event
+# ============================================================
+async def broadcast(message): return await __wnhchl_request('broadcast', {'message': str(message)})
+async def broadcastAndWait(message): return await __wnhchl_request('broadcastAndWait', {'message': str(message)})
+
+# ============================================================
+# 事件装饰器
+# ============================================================
+def when_green_flag(function):
     function.__wnhchl_event__ = 'when_green_flag'
     return function
+
+def when_key_pressed(key):
+    def decorator(function):
+        function.__wnhchl_event__ = ('when_key_pressed', key)
+        return function
+    return decorator
+
+def when_receive(message):
+    def decorator(function):
+        function.__wnhchl_event__ = ('when_receive', message)
+        return function
+    return decorator
 
 class __WnhchlEventQueue:
     def __init__(self):
         self.handlers = {}
         self.running = set()
-    def register(self, event, function):
-        self.handlers.setdefault(event, []).append(function)
-    async def emit(self, event):
-        for function in list(self.handlers.get(event, [])):
-            if function in self.running:
-                continue
-            self.running.add(function)
-            try:
-                await function()
-            finally:
-                self.running.remove(function)
+    def register(self, key, function):
+        self.handlers.setdefault(key, []).append(function)
+    async def emit(self, key):
+        for fn in list(self.handlers.get(key, [])):
+            if fn in self.running: continue
+            self.running.add(fn)
+            try: await fn()
+            finally: self.running.discard(fn)
 
 __wnhchl_events = __WnhchlEventQueue()
+
+# ============================================================
+# 组装模块层级
+# ============================================================
 __wnhchl_module = __wnhchl_types.ModuleType('wnhchl')
 __wnhchl_sprite = __wnhchl_types.ModuleType('wnhchl.sprite')
-__wnhchl_sprite.move = __wnhchl_move
-__wnhchl_sprite.say = __wnhchl_say
+__wnhchl_sound = __wnhchl_types.ModuleType('wnhchl.sound')
+__wnhchl_data = __wnhchl_types.ModuleType('wnhchl.data')
+__wnhchl_sensing = __wnhchl_types.ModuleType('wnhchl.sensing')
+__wnhchl_control = __wnhchl_types.ModuleType('wnhchl.control')
+__wnhchl_event = __wnhchl_types.ModuleType('wnhchl.event')
+
+# sprite — motion + looks 所有函数都挂进来
+for __f in [move, goToXY, turnRight, turnLeft, pointInDirection, changeX, setX,
+            changeY, setY, bounceOnEdge, setRotationStyle,
+            say, sayFor, think, thinkFor, show, hide, changeSize, setSize,
+            nextCostume, switchCostume, changeEffect, setEffect, clearEffects,
+            goToFront, goToBack, goForwardLayers, goBackwardLayers,
+            getX, getY, getDirection, getSize, getCostume, isVisible]:
+    setattr(__wnhchl_sprite, __f.__name__, __f)
+
+for __f in [setVolume, changeVolume]:
+    setattr(__wnhchl_sound, __f.__name__, __f)
+
+for __f in [setVar, changeVar, getVar]:
+    setattr(__wnhchl_data, __f.__name__, __f)
+
+for __f in [getMouseX, getMouseY, mouseDown, getTimer]:
+    setattr(__wnhchl_sensing, __f.__name__, __f)
+
+for __f in [wait, stop]:
+    setattr(__wnhchl_control, __f.__name__, __f)
+
+for __f in [broadcast, broadcastAndWait]:
+    setattr(__wnhchl_event, __f.__name__, __f)
+
 __wnhchl_module.sprite = __wnhchl_sprite
-__wnhchl_module.wait = __wnhchl_wait
-__wnhchl_module.when_green_flag = __wnhchl_when_green_flag
+__wnhchl_module.sound = __wnhchl_sound
+__wnhchl_module.data = __wnhchl_data
+__wnhchl_module.sensing = __wnhchl_sensing
+__wnhchl_module.control = __wnhchl_control
+__wnhchl_module.event = __wnhchl_event
+# 顶层常用函数直接导出（方便用户 import wnhchl; await wnhchl.move(10)）
+__wnhchl_module.move = move
+__wnhchl_module.goToXY = goToXY
+__wnhchl_module.turnRight = turnRight
+__wnhchl_module.turnLeft = turnLeft
+__wnhchl_module.pointInDirection = pointInDirection
+__wnhchl_module.say = say
+__wnhchl_module.sayFor = sayFor
+__wnhchl_module.think = think
+__wnhchl_module.show = show
+__wnhchl_module.hide = hide
+__wnhchl_module.changeSize = changeSize
+__wnhchl_module.setSize = setSize
+__wnhchl_module.nextCostume = nextCostume
+__wnhchl_module.switchCostume = switchCostume
+__wnhchl_module.setVar = setVar
+__wnhchl_module.changeVar = changeVar
+__wnhchl_module.getVar = getVar
+__wnhchl_module.broadcast = broadcast
+__wnhchl_module.broadcastAndWait = broadcastAndWait
+__wnhchl_module.wait = wait
+__wnhchl_module.stop = stop
+__wnhchl_module.when_green_flag = when_green_flag
+__wnhchl_module.when_key_pressed = when_key_pressed
+__wnhchl_module.when_receive = when_receive
 __wnhchl_module.WnhchlError = __WnhchlError
+
 __wnhchl_sys.modules['wnhchl'] = __wnhchl_module
 __wnhchl_sys.modules['wnhchl.sprite'] = __wnhchl_sprite
+__wnhchl_sys.modules['wnhchl.sound'] = __wnhchl_sound
+__wnhchl_sys.modules['wnhchl.data'] = __wnhchl_data
+__wnhchl_sys.modules['wnhchl.sensing'] = __wnhchl_sensing
+__wnhchl_sys.modules['wnhchl.control'] = __wnhchl_control
+__wnhchl_sys.modules['wnhchl.event'] = __wnhchl_event
 
 async def __wnhchl_execute():
     filename = __wnhchl_file_name
@@ -227,34 +335,32 @@ async def __wnhchl_execute():
         code = compile(__wnhchl_user_source, filename, 'exec')
         exec(code, user_globals, user_globals)
         for value in list(user_globals.values()):
-            event = getattr(value, '__wnhchl_event__', None)
-            if event and callable(value):
-                __wnhchl_events.register(event, value)
+            ev = getattr(value, '__wnhchl_event__', None)
+            if ev and callable(value):
+                if isinstance(ev, tuple):
+                    __wnhchl_events.register(ev, value)
+                else:
+                    __wnhchl_events.register(ev, value)
         await __wnhchl_events.emit('when_green_flag')
         return {'ok': True}
     except SyntaxError as error:
         return {'ok': False, 'error': {
-            'code': 'PY_SYNTAX_ERROR',
-            'message': error.msg,
+            'code': 'PY_SYNTAX_ERROR', 'message': error.msg,
             'type': 'SyntaxError',
             'traceback': __wnhchl_traceback.format_exc(),
-            'lineno': error.lineno,
-            'col_offset': error.offset,
+            'lineno': error.lineno, 'col_offset': error.offset,
             'phase': 'syntax'
         }}
     except BaseException as error:
-        frames = [frame for frame in __wnhchl_traceback.extract_tb(error.__traceback__)
-                  if frame.filename == filename]
+        frames = [f for f in __wnhchl_traceback.extract_tb(error.__traceback__)
+                  if f.filename == filename]
         line = frames[-1].lineno if frames else None
         return {'ok': False, 'error': {
             'code': getattr(error, 'code', 'PY_RUNTIME_ERROR'),
-            'message': str(error),
-            'type': type(error).__name__,
+            'message': str(error), 'type': type(error).__name__,
             'traceback': ''.join(__wnhchl_traceback.format_exception(
                 type(error), error, error.__traceback__)),
-            'lineno': line,
-            'col_offset': None,
-            'phase': 'runtime'
+            'lineno': line, 'col_offset': None, 'phase': 'runtime'
         }}
 
 __wnhchl_json.dumps(await __wnhchl_execute())
@@ -297,8 +403,6 @@ self.onmessage = async event => {
             break;
         }
         case MESSAGE_TYPES.STOP: {
-            // Worker 不支持真正中断（runPythonAsync 无法取消），
-            // 主线程收到 STOP 后会 terminate 并重建，这里只置空 activeRunId。
             activeRunId = null;
             break;
         }
