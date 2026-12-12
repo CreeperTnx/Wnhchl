@@ -164,7 +164,11 @@ LocalAccount.propTypes = {
 const mapStateToProps = state => ({
     accountMenuOpen: accountMenuOpen(state),
     isRtl: state.locales.isRtl,
-    username: state.session.session.user ? state.session.session.user.username : null
+    // null-safe：上游测试 store 没挂 session reducer，这里要兼容
+    username:
+        state.session && state.session.session && state.session.session.user ?
+            state.session.session.user.username :
+            null
 });
 
 const mapDispatchToProps = dispatch => ({

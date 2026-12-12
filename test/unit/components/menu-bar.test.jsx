@@ -15,6 +15,13 @@ describe('MenuBar Component', () => {
             isRtl: false,
             locale: 'en-US'
         },
+        // 加 session reducer 的初始态；我们的 local-account mapStateToProps
+        // 依赖 state.session.session.user 链，上游原版测试 store 没这个
+        session: {
+            session: {
+                user: null
+            }
+        },
         scratchGui: {
             menus: menuInitialState,
             projectState: {
