@@ -53,7 +53,7 @@ const reducer = (state = initialState, action) => {
             stdinQueue: []
         };
     case QUEUE_STDIN: {
-        if (action.line === null || action.line === undefined) return state;
+        if (action.line === null || typeof action.line === 'undefined') return state;
         const stdinQueue = [...state.stdinQueue, String(action.line)];
         // 最多保留 1000 行，防止内存泄漏
         if (stdinQueue.length > 1000) stdinQueue.splice(0, stdinQueue.length - 1000);

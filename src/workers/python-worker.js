@@ -8,10 +8,17 @@ const pendingBridgeRequests = new Map();
 let activeRunId = null;
 
 const MESSAGE_TYPES = {
-    INIT: 'init', RUN: 'run', STOP: 'stop', INSTALL: 'install',
-    READY: 'ready', RUN_RESULT: 'run-result', INSTALL_RESULT: 'install-result',
-    STDOUT: 'stdout', STDERR: 'stderr',
-    BRIDGE_REQUEST: 'bridge-request', BRIDGE_RESPONSE: 'bridge-response',
+    INIT: 'init',
+    RUN: 'run',
+    STOP: 'stop',
+    INSTALL: 'install',
+    READY: 'ready',
+    RUN_RESULT: 'run-result',
+    INSTALL_RESULT: 'install-result',
+    STDOUT: 'stdout',
+    STDERR: 'stderr',
+    BRIDGE_REQUEST: 'bridge-request',
+    BRIDGE_RESPONSE: 'bridge-response',
     ERROR: 'error'
 };
 
@@ -49,8 +56,11 @@ const ensureInitialized = indexUrl => {
 };
 
 const post = (type, message = {}) => {
-    try { self.postMessage({type, ...message}); }
-    catch (err) { self.postMessage({type, ...message, error: String(err)}); }
+    try {
+        self.postMessage({type, ...message});
+    } catch (err) {
+        self.postMessage({type, ...message, error: String(err)});
+    }
 };
 
 const createOutputSender = (runId, channel) => {
@@ -67,7 +77,11 @@ const createOutputSender = (runId, channel) => {
             pending += String(text);
             if (!timer) timer = setTimeout(flush, 16);
         },
-        flush: () => { if (timer) { clearTimeout(timer); flush(); } }
+        flush: () => {
+            if (timer) {
+                clearTimeout(timer); flush();
+            }
+        }
     };
 };
 
@@ -76,17 +90,23 @@ const serializeError = error => ({
     message: error.message || String(error),
     type: error.type || error.name || 'Error',
     traceback: error.traceback || error.message || String(error),
-    lineno: error.lineno || null, col_offset: error.col_offset || null
+    lineno: error.lineno || null,
+    col_offset: error.col_offset || null
 });
 
 const bridgeRequest = (runId, request) => {
-    const requestId = `${runId}:bridge:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+    const requestId = `${runId}:bridge:${Date.now()}:${Math.random().toString(36)
+        .slice(2)}`;
     return new Promise(resolve => {
         pendingBridgeRequests.set(requestId, resolve);
         post(MESSAGE_TYPES.BRIDGE_REQUEST, {
-            requestId, runId,
-            sessionId: request.sessionId, targetId: request.targetId,
-            operation: request.operation, args: request.args, location: request.location
+            requestId,
+            runId,
+            sessionId: request.sessionId,
+            targetId: request.targetId,
+            operation: request.operation,
+            args: request.args,
+            location: request.location
         });
     }).then(response => JSON.stringify(response));
 };
@@ -103,14 +123,18 @@ const runSource = async message => {
     pyodide.setStdout({batched: stdout.write});
     pyodide.setStderr({batched: stderr.write});
 
-    const stdinLines = String(message.stdin || '').replace(/\r\n?/g, '\n').split('\n');
+    const stdinLines = String(message.stdin || '').replace(/\r\n?/g, '\n')
+        .split('\n');
     if (message.stdin && message.stdin.endsWith('\n')) stdinLines.pop();
     let stdinIndex = 0;
     pyodide.setStdin({stdin: () => (stdinIndex < stdinLines.length ? stdinLines[stdinIndex++] : null)});
 
     const bridgeWrapper = ({operation, args, location}) => bridgeRequest(message.runId, {
-        sessionId: message.sessionId, targetId: message.targetId,
-        operation, args, location
+        sessionId: message.sessionId,
+        targetId: message.targetId,
+        operation,
+        args,
+        location
     });
     self.__wnhchlBridge = bridgeWrapper;
 
@@ -119,6 +143,8 @@ const runSource = async message => {
         globals.set('__wnhchl_user_source', message.source || '');
         globals.set('__wnhchl_file_name', message.fileName || 'main.py');
 
+        /* eslint-disable max-len */
+        // NOTE: Below is a Python code string; JS max-len rule does not apply.
         const resultJson = await pyodide.runPythonAsync(`
 import asyncio as __wnhchl_asyncio
 import inspect as __wnhchl_inspect
@@ -366,6 +392,7 @@ async def __wnhchl_execute():
 __wnhchl_json.dumps(await __wnhchl_execute())
         `, {globals});
 
+        /* eslint-enable max-len */
         stdout.flush(); stderr.flush();
         return JSON.parse(resultJson);
     } finally {

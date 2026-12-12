@@ -8,7 +8,6 @@ const SESSION_REGISTRY = new Map(); // sessionId -> {targetId, stopRequested}
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const degToRad = deg => (deg * Math.PI) / 180;
-const radToDeg = rad => (rad * 180) / Math.PI;
 const limitPrecision = v => Math.round(v * 100) / 100;
 const clampDir = d => {
     let n = d % 360;
@@ -174,7 +173,7 @@ class VmBridge {
     // ============================================================
 
     say (target, args) {
-        const text = args.text == null ? '' : String(args.text);
+        const text = args.text ?? '';
         if (typeof target.say === 'function') {
             target.say(text);
         } else {
@@ -189,7 +188,7 @@ class VmBridge {
     }
 
     think (target, args) {
-        const text = args.text == null ? '' : String(args.text);
+        const text = args.text ?? '';
         if (this.vm && this.vm.runtime) {
             try {
                 this.vm.runtime.emit('SAY_OR_THINK', target, 'think', text);
@@ -254,7 +253,9 @@ class VmBridge {
 
     switchCostume (target, args) {
         const costume = args.costume;
-        if (costume == null) return {costume: target.currentCostume + 1};
+        if (costume === null || typeof costume === 'undefined') {
+            return {costume: target.currentCostume + 1};
+        }
         // 允许数字（1-based 索引）或字符串（costume 名）
         if (typeof target.setCostume === 'function') {
             if (typeof costume === 'number') {
@@ -297,9 +298,7 @@ class VmBridge {
         }
         if (args.position === 'back') {
             if (typeof target.goToBack === 'function') target.goToBack();
-        } else {
-            if (typeof target.goToFront === 'function') target.goToFront();
-        }
+        } else if (typeof target.goToFront === 'function') target.goToFront();
         return {position: args.position};
     }
 
@@ -310,9 +309,7 @@ class VmBridge {
         const num = Number(args.num) || 1;
         if (args.direction === 'backward') {
             if (typeof target.goBackwardLayers === 'function') target.goBackwardLayers(num);
-        } else {
-            if (typeof target.goForwardLayers === 'function') target.goForwardLayers(num);
-        }
+        } else if (typeof target.goForwardLayers === 'function') target.goForwardLayers(num);
         return {direction: args.direction, num};
     }
 
@@ -417,12 +414,24 @@ class VmBridge {
     // Sensing（只读查询子集）
     // ============================================================
 
-    getX (target) { return limitPrecision(target.x); }
-    getY (target) { return limitPrecision(target.y); }
-    getDirection (target) { return target.direction; }
-    getSize (target) { return Math.round(target.size || 100); }
-    getVisibility (target) { return !!target.visible; }
-    getCostume (target) { return (target.currentCostume || 0) + 1; }
+    getX (target) {
+        return limitPrecision(target.x);
+    }
+    getY (target) {
+        return limitPrecision(target.y);
+    }
+    getDirection (target) {
+        return target.direction;
+    }
+    getSize (target) {
+        return Math.round(target.size || 100);
+    }
+    getVisibility (target) {
+        return !!target.visible;
+    }
+    getCostume (target) {
+        return (target.currentCostume || 0) + 1;
+    }
 
     getMouseX () {
         return this.vm && this.vm.runtime &&
