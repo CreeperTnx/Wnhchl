@@ -20,8 +20,9 @@ const TYPE_OPTIONS = [
 class NewItemDialog extends React.Component {
     constructor (props) {
         super(props);
-        const initialType = props.type !== void 0 ? props.type : (props.defaultType || 'sb3');
-        const initialName = props.name !== void 0 ? props.name : (props.defaultName || 'main.py');
+        const {defaultType = 'sb3', defaultName = 'main.py'} = props;
+        const initialType = props.type ?? defaultType;
+        const initialName = props.name ?? defaultName;
         this.state = {
             type: initialType,
             name: initialType === 'py' ? initialName : 'main.py'
@@ -30,20 +31,27 @@ class NewItemDialog extends React.Component {
         this.handleNameChange = this.handleNameChange.bind(this);
         this.handleConfirm = this.handleConfirm.bind(this);
         this.handleKeyDown = this.handleKeyDown.bind(this);
+        this.resetOnOpen = this.resetOnOpen.bind(this);
     }
 
     componentDidUpdate (prevProps) {
         if (this.props.isOpen !== prevProps.isOpen && this.props.isOpen) {
-            const initialType = this.props.defaultType || 'sb3';
-            const initialName = this.props.defaultName || 'main.py';
-            this.setState({
-                type: initialType,
-                name: initialType === 'py' ? initialName : 'main.py'
-            });
+            this.resetOnOpen();
         }
     }
 
-    handleTypeChange (type) {
+    resetOnOpen () {
+        const {defaultType = 'sb3', defaultName = 'main.py'} = this.props;
+        const initialType = defaultType;
+        const initialName = defaultName;
+        this.setState({
+            type: initialType,
+            name: initialType === 'py' ? initialName : 'main.py'
+        });
+    }
+
+    handleTypeChange (event) {
+        const type = event.target.value;
         this.setState({type});
         if (this.props.onChangeType) this.props.onChangeType(type);
     }
@@ -93,7 +101,7 @@ class NewItemDialog extends React.Component {
                                     name="new-item-type"
                                     value={option.value}
                                     checked={type === option.value}
-                                    onChange={() => this.handleTypeChange(option.value)}
+                                    onChange={this.handleTypeChange}
                                 />
                                 <span>
                                     <span className={styles.newItemDialogOptionLabel}>
@@ -156,10 +164,8 @@ NewItemDialog.defaultProps = {
     defaultName: 'main.py',
     defaultType: 'sb3',
     isRtl: false,
-    name: void 0,
     onChangeName: null,
-    onChangeType: null,
-    type: void 0
+    onChangeType: null
 };
 
 export default NewItemDialog;

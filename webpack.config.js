@@ -112,10 +112,10 @@ const buildConfig = baseConfig.clone()
     .enableDevServer(process.env.PORT || 8601)
     .merge({
         entry: {
-            gui: './src/playground/index.jsx',
-            blocksonly: './src/playground/blocks-only.jsx',
-            compatibilitytesting: './src/playground/compatibility-testing.jsx',
-            player: './src/playground/player.jsx',
+            'gui': './src/playground/index.jsx',
+            'blocksonly': './src/playground/blocks-only.jsx',
+            'compatibilitytesting': './src/playground/compatibility-testing.jsx',
+            'player': './src/playground/player.jsx',
             'python-worker': './src/workers/python-worker.js'
         },
         output: {
@@ -167,8 +167,8 @@ const buildConfig = baseConfig.clone()
                 from: 'node_modules/pyodide',
                 to: 'static/pyodide',
                 globOptions: {
-                    // pyodide.js 需要 loadPyodide；pyodide.asm.js / wasm / stdlib.zip / lock.json 都在 node_modules/pyodide 根
-                    // 我们只拷贝运行必需文件，避免把 package.json / README / .d.ts 带上
+                    // pyodide.js 需要 loadPyodide；pyodide.asm.js / wasm / stdlib.zip / lock.json
+                    // 都在 node_modules/pyodide 根，这里只拷贝运行必需文件避免带上无关内容
                     ignore: [
                         '**/README.md',
                         '**/*.d.ts',
